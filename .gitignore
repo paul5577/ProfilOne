@@ -1,0 +1,11 @@
+# macOS zip artifacts
+__MACOSX/
+.DS_Store
+
+# editor
+.vscode/
+
+# local debug artifacts
+/.playwright-mcp/
+/*.png
+
