@@ -24,11 +24,21 @@ import { NextRequest } from "next/server";
  * 프로덕션(Vercel) 환경변수에는 채워 넣어야 실제로 보호가 걸린다.
  */
 
+// Vercel Marketplace로 Upstash를 연결하면 Custom Prefix를 붙여도
+// Upstash 자체 기본 변수명(KV_REST_API_URL/TOKEN)에 접두사가 붙는 형태로 생성된다.
+// 두 가지 네이밍을 모두 지원해서 어떤 방식으로 연결했든 동작하도록 한다.
+const redisUrl =
+  process.env.UPSTASH_REDIS_REST_URL ??
+  process.env.UPSTASH_REDIS_REST_KV_REST_API_URL;
+const redisToken =
+  process.env.UPSTASH_REDIS_REST_TOKEN ??
+  process.env.UPSTASH_REDIS_REST_KV_REST_API_TOKEN;
+
 const redis =
-  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+  redisUrl && redisToken
     ? new Redis({
-        url: process.env.UPSTASH_REDIS_REST_URL,
-        token: process.env.UPSTASH_REDIS_REST_TOKEN,
+        url: redisUrl,
+        token: redisToken,
       })
     : null;
 
