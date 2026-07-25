@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { buildPrompt, getStyle, type BgColor } from "../../lib/styles";
+import { checkGeneralLimit, checkProLimit, getClientIp } from "../../lib/rateLimit";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -31,6 +32,19 @@ function toUserMessage(err: unknown, fallback: string): string {
 
 export async function POST(req: NextRequest) {
   try {
+    const clientIp = getClientIp(req);
+
+    const generalCheck = await checkGeneralLimit(clientIp);
+    if (!generalCheck.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "오늘 사용 가능한 무료 생성 횟수를 모두 사용했습니다. 내일 다시 시도해 주세요.",
+        },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const imageBase64: string | undefined = body.imageBase64;
     const styleId: string = body.styleId ?? body.style ?? "corporate";
@@ -139,8 +153,17 @@ export async function POST(req: NextRequest) {
       }
     };
 
-    // Pro lane
+    // Pro lane — 원가의 대부분(2K 기준 장당 약 $0.134)을 차지하므로
+    // 일반 한도와 별개로 더 엄격한 IP 기준 한도를 추가로 건다.
     const runProModel = async (): Promise<ModelResult> => {
+      const proCheck = await checkProLimit(clientIp);
+      if (!proCheck.allowed) {
+        return {
+          success: false,
+          error: "오늘 고화질(Pro) 생성 가능 횟수를 모두 사용했습니다. 내일 다시 시도해 주세요.",
+        };
+      }
+
       try {
         const result = await callModel("gemini-3-pro-image");
         if (result) return result;
